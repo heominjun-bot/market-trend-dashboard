@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BizMonitor — 시장 트렌드 대시보드</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:-apple-system,'Noto Sans KR',sans-serif;background:#090b11;color:#c8cad4;font-size:15px}
+.db{display:flex;flex-direction:column;height:100vh}
+.body{display:flex;flex:1;overflow:hidden}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:#0f1117}
+/* ── 상단 바 ── */
+.topbar{background:#161920;border-bottom:0.5px solid #2a2d3a;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-shrink:0}
+.logo{font-size:16px;font-weight:600;color:#e8eaf0;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.logo-dot{width:9px;height:9px;border-radius:50%;background:#378ADD}
+.ai-badge{font-size:11px;background:#1a2a3d;color:#60a5d4;padding:3px 10px;border-radius:99px;border:0.5px solid #2d4a6a}
+.search-wrap{flex:1;display:flex;gap:9px}
+.search-wrap input{flex:1;height:38px;border:0.5px solid #2a2d3a;border-radius:8px;padding:0 14px;font-size:13px;background:#0f1117;color:#c8cad4;outline:none}
+.search-wrap input:focus{border-color:#378ADD}
+.search-wrap input::placeholder{color:#484c5a}
+.btn-search{height:38px;padding:0 18px;background:#1d4ed8;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.btn-search:hover{background:#2563eb}
+.btn-search:disabled{background:#1e2533;color:#484c5a;cursor:not-allowed}
+/* ── 상태 배너 ── */
+.api-banner{padding:7px 20px;font-size:11px;display:flex;align-items:center;gap:9px;flex-shrink:0;border-bottom:0.5px solid #2a2d3a}
+.api-banner.sample{background:#161c28;color:#5070a0}
+.api-banner.live{background:#101e14;color:#3a7a3a}
+.api-banner.loading{background:#161820;color:#6070a0}
+.api-banner.error{background:#1e1010;color:#a04040}
+.api-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0;animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:.4}50%{opacity:1}}
+/* ── 사이드바 ── */
+.sidebar{width:192px;min-width:192px;background:#161920;border-right:0.5px solid #2a2d3a;padding:14px 0;overflow-y:auto;display:flex;flex-direction:column;flex-shrink:0}
+.slabel{font-size:10px;font-weight:600;color:#484c5a;padding:0 16px;margin-bottom:6px;letter-spacing:.08em;text-transform:uppercase}
+.sb-div{border:none;border-top:0.5px solid #2a2d3a;margin:9px 0}
+.ci-all{display:flex;align-items:center;gap:8px;padding:9px 16px;font-size:13px;color:#8890a4;cursor:pointer;border-left:2px solid transparent;transition:all .1s}
+.ci-all:hover{background:#1e2533;color:#c8cad4}
+.ci-all.on{background:#1a2a3d;color:#60a5d4;border-left-color:#378ADD;font-weight:500}
+.ci-all .cnt{margin-left:auto;font-size:10px;background:#1e2533;border-radius:99px;padding:2px 7px;color:#484c5a}
+.ci-all.on .cnt{background:#1d3a5a;color:#60a5d4}
+.biz-hd{display:flex;align-items:center;gap:7px;padding:9px 16px 5px;cursor:pointer;user-select:none}
+.biz-pill{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 11px;border-radius:99px;transition:all .12s}
+.biz-pill.comp{background:#1a2d1a;color:#5aab6a;border:0.5px solid #2a4a2a}
+.biz-pill.bus{background:#1a2a3d;color:#60a5d4;border:0.5px solid #2d4a6a}
+.biz-pill.def{background:#2d1a2a;color:#c060a0;border:0.5px solid #4a2a42}
+.biz-hd:hover .biz-pill.comp{background:#1e3a1e}
+.biz-hd:hover .biz-pill.bus{background:#1e3050}
+.biz-hd:hover .biz-pill.def{background:#3a1e2e}
+.biz-cnt{margin-left:auto;font-size:10px;color:#484c5a;background:#1e2533;border-radius:99px;padding:2px 6px}
+.biz-tog{font-size:10px;color:#484c5a;transition:transform .15s}
+.biz-tog.open{transform:rotate(90deg)}
+.biz-items{overflow:hidden;transition:max-height .2s;max-height:200px}
+.biz-items.collapsed{max-height:0}
+.ci{display:flex;align-items:center;gap:7px;padding:7px 16px 7px 28px;font-size:13px;color:#8890a4;cursor:pointer;border-left:2px solid transparent;transition:all .1s}
+.ci:hover{background:#1e2533;color:#c8cad4}
+.ci.on{background:#1a2a3d;color:#60a5d4;border-left-color:#378ADD;font-weight:500}
+.ci .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ci .cnt{margin-left:auto;font-size:10px;background:#1e2533;border-radius:99px;padding:2px 6px;color:#484c5a}
+.ci.on .cnt{background:#1d3a5a;color:#60a5d4}
+.ci-shared{display:flex;align-items:center;gap:8px;padding:9px 16px;font-size:13px;color:#8890a4;cursor:pointer;border-left:2px solid transparent;transition:all .1s}
+.ci-shared:hover{background:#1e2533;color:#c8cad4}
+.ci-shared.on{background:#161e20;color:#70a8b8;border-left-color:#507080;font-weight:500}
+.shared-badge{margin-left:auto;font-size:10px;padding:2px 7px;border-radius:99px;background:#1e2a30;color:#507080;border:0.5px solid #2a3848}
+.ci-shared.on .shared-badge{background:#1e2e38;color:#70a8b8;border-color:#3a5868}
+/* ── 빠른 검색 버튼 ── */
+.qbtn{display:flex;align-items:center;gap:8px;margin:3px 10px;padding:9px 11px;font-size:12px;font-weight:500;background:#1a2333;border-radius:7px;cursor:pointer;border:0.5px solid #2a3a4d;width:calc(100% - 20px);text-align:left;transition:all .15s;color:#9fa8c0;position:relative;overflow:hidden}
+.qbtn:hover{background:#1d3050;border-color:#378ADD;color:#c8cad4}
+.qbtn.active{border-color:var(--qc);color:#e8eaf0;background:var(--qbg)}
+.qbtn.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--qc)}
+.q-ico{font-size:13px;flex-shrink:0;transition:transform .12s}
+.qbtn:hover .q-ico{transform:scale(1.15)}
+.q-lbl{flex:1;line-height:1.3}
+.q-spin{width:13px;height:13px;border:1.5px solid #2a3a4d;border-top-color:#378ADD;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0}
+.qbtn.loading .q-spin{display:block}
+.qbtn.loading .q-ico{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ── 탭 바 ── */
+.tabbar{display:flex;border-bottom:0.5px solid #2a2d3a;padding:0 16px;flex-shrink:0;overflow-x:auto}
+.tab{padding:11px 15px;font-size:13px;color:#8890a4;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-0.5px;white-space:nowrap;transition:color .1s;display:flex;align-items:center;gap:6px}
+.tab:hover{color:#c8cad4}
+.tab.on{color:#60a5d4;border-bottom-color:#378ADD;font-weight:500}
+.tab.supply.on{color:#9fb8c0;border-bottom-color:#507080}
+.tab-badge{font-size:10px;padding:2px 7px;border-radius:99px;background:#1e2a30;color:#507080;border:0.5px solid #2d3d4a}
+/* ── 콘텐츠 ── */
+.content{flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:13px}
+.view{display:none;flex-direction:column;gap:13px}
+.view.show{display:flex}
+.search-banner{display:none;align-items:center;gap:9px;background:#1a2333;border:0.5px solid var(--bc,#2a3a4d);border-radius:8px;padding:9px 14px;font-size:12px;color:#9fa8c0;animation:slideDown .2s ease}
+.search-banner.show{display:flex}
+@keyframes slideDown{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.banner-dot{width:7px;height:7px;border-radius:50%;background:var(--bc);flex-shrink:0}
+.banner-logic{flex:1;color:#6870a0;font-size:11px;line-height:1.5}
+.banner-logic strong{color:#c8cad4;font-weight:500}
+.btn-reset{background:none;border:none;color:#484c5a;cursor:pointer;font-size:12px;padding:3px 7px;border-radius:4px}
+.btn-reset:hover{background:#2a2d3a;color:#c8cad4}
+.shared-info{display:flex;align-items:flex-start;gap:10px;background:#141e24;border:0.5px solid #2a3840;border-radius:9px;padding:12px 15px;font-size:13px;color:#8890a4;line-height:1.7}
+.shared-info strong{color:#9fb8c0}
+/* ── AI 패널 ── */
+.ai-panel{background:#161920;border:0.5px solid #2a2d3a;border-radius:10px;padding:15px;display:none;flex-direction:column;gap:10px}
+.ai-panel.show{display:flex}
+.ai-hd{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:500;color:#c8cad4}
+.ai-spin-wrap{display:flex;align-items:center;gap:7px;font-size:11px;color:#8890a4;margin-left:auto}
+.dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:#378ADD;animation:blink 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.ai-body{display:flex;flex-direction:column;gap:10px}
+.ai-lbl{font-size:10px;font-weight:600;color:#484c5a;text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px}
+.ai-txt{font-size:12px;color:#8890a4;line-height:1.7}
+.kw-row{display:flex;flex-wrap:wrap;gap:6px}
+.kw{font-size:11px;padding:3px 10px;border-radius:99px;background:#1e2533;color:#9fa8c0;border:0.5px solid #2a2d3a}
+.sig-list{display:flex;flex-direction:column;gap:6px}
+.sig-item{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#8890a4;line-height:1.55}
+.sig-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0}
+/* ── 섹션 헤더 ── */
+.sec-hd{display:flex;align-items:center;justify-content:space-between}
+.sec-ttl{font-size:13px;font-weight:500;color:#8890a4}
+.sec-cnt{font-size:11px;color:#484c5a}
+/* ── 그리드 & 뉴스 카드 ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{background:#161920;border:0.5px solid #2a2d3a;border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .13s,transform .12s,box-shadow .13s;display:flex;flex-direction:column;animation:cardIn .28s ease both}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.card:hover{border-color:#378ADD;transform:translateY(-2px);box-shadow:0 4px 20px rgba(55,138,221,.12)}
+.card.live-card{border-color:#1a3828}
+.card.live-card:hover{border-color:#2aab6a;box-shadow:0 4px 20px rgba(42,171,106,.10)}
+.card.sup-card{border-color:#2a3840}
+.card.sup-card:hover{border-color:#507080;box-shadow:0 4px 20px rgba(80,112,128,.12)}
+.thumb{height:84px;position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.thumb-stripe{position:absolute;bottom:0;left:0;right:0;height:2px;opacity:.6}
+.cbody{padding:12px 14px;display:flex;flex-direction:column;gap:7px;flex:1}
+.tag-row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.ctag{display:inline-flex;align-items:center;font-size:10px;font-weight:500;padding:3px 9px;border-radius:99px}
+.t-comp{background:#1a2d1a;color:#5aab6a;border:0.5px solid #2a4a2a}
+.t-bus{background:#1a2a3d;color:#60a5d4;border:0.5px solid #2d4a6a}
+.t-guide{background:#2d1a2a;color:#c060a0;border:0.5px solid #4a2a42}
+.t-armor{background:#2d2a1a;color:#b09040;border:0.5px solid #4a3a1a}
+.t-sup{background:#1e2a30;color:#70a8b8;border:0.5px solid #2a3848}
+.t-ev {background:#0e2030;color:#38bdf8;border:0.5px solid #1a4060}
+.live-tag{font-size:9px;padding:2px 7px;border-radius:99px;background:#0e2018;color:#2aab6a;border:0.5px solid #1a4028;display:flex;align-items:center;gap:3px}
+.live-tag::before{content:'';width:5px;height:5px;border-radius:50%;background:#2aab6a;flex-shrink:0;animation:pulse-dot 1.5s infinite}
+.sup-tag{font-size:9px;padding:2px 6px;border-radius:99px;background:#1e2a20;color:#607860;border:0.5px solid #2e3e2e}
+.ai-tag{font-size:10px;color:#5b6add}
+.ctitle{font-size:13px;font-weight:500;color:#c8cad4;line-height:1.45}
+.csum{font-size:12px;color:#8890a4;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cfoot{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-top:0.5px solid #1e2533;margin-top:auto}
+.csrc{font-size:10px;color:#484c5a}
+.cdate{font-size:10px;color:#484c5a}
+/* ── 원자재 시세 카드 ── */
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.price-card{background:#161920;border:0.5px solid #2a3840;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px;animation:cardIn .28s ease both;transition:border-color .13s,transform .12s}
+.price-card:hover{border-color:#507080;transform:translateY(-2px)}
+.price-card.up{border-color:#1a3828}
+.price-card.down{border-color:#3a1818}
+.price-header{display:flex;align-items:center;justify-content:space-between}
+.price-icon{font-size:26px}
+.price-badge{font-size:10px;padding:3px 10px;border-radius:99px;font-weight:600}
+.badge-up{background:#0e2018;color:#2aab6a;border:0.5px solid #1a4028}
+.badge-down{background:#1e0e0e;color:#e05050;border:0.5px solid #4a1a1a}
+.badge-flat{background:#1e2228;color:#8890a4;border:0.5px solid #2a2d3a}
+.price-name{font-size:12px;color:#8890a4;font-weight:500}
+.price-value{font-size:26px;font-weight:700;color:#e8eaf0;line-height:1}
+.price-unit{font-size:11px;color:#484c5a;margin-top:3px}
+.price-change{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:500}
+.price-change.up{color:#2aab6a}
+.price-change.down{color:#e05050}
+.price-change.flat{color:#8890a4}
+.price-updated{font-size:10px;color:#484c5a;margin-top:2px}
+.price-loading{display:flex;align-items:center;gap:9px;font-size:12px;color:#484c5a;padding:24px 0}
+/* 원자재 탭 뉴스 믹스 */
+.supply-section-label{font-size:11px;font-weight:600;color:#507080;letter-spacing:.06em;text-transform:uppercase;padding:10px 0 5px;display:flex;align-items:center;gap:8px}
+.supply-section-label::after{content:'';flex:1;height:0.5px;background:#2a3840}
+/* ── 스켈레톤 ── */
+.skel-card{background:#161920;border:0.5px solid #2a2d3a;border-radius:12px;overflow:hidden}
+.skel-box{background:#1e2533;border-radius:5px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:.7}}
+.empty-state{display:flex;flex-direction:column;align-items:center;gap:12px;padding:52px 20px;color:#484c5a;font-size:13px}
+/* ── 모달 ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.60);backdrop-filter:blur(3px);z-index:200;align-items:center;justify-content:center;padding:20px}
+.overlay.show{display:flex}
+.modal{background:#161920;border-radius:14px;border:0.5px solid #2a2d3a;width:100%;max-width:540px;display:flex;flex-direction:column;overflow:hidden;animation:popIn .2s cubic-bezier(.34,1.56,.64,1);max-height:88vh}
+@keyframes popIn{from{transform:scale(.92) translateY(8px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-banner{height:96px;position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.modal-banner-stripe{position:absolute;bottom:0;left:0;right:0;height:2px;opacity:.7}
+.modal-x{position:absolute;top:11px;right:11px;width:28px;height:28px;border-radius:99px;background:rgba(0,0,0,.45);border:none;color:#c8cad4;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:background .12s}
+.modal-x:hover{background:rgba(0,0,0,.7)}
+.modal-head{padding:16px 20px 0;display:flex;flex-direction:column;gap:8px}
+.modal-cat{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;width:fit-content}
+.modal-title{font-size:16px;font-weight:600;color:#e8eaf0;line-height:1.45}
+.modal-meta{display:flex;align-items:center;gap:12px;font-size:11px;color:#484c5a}
+.modal-meta span{display:flex;align-items:center;gap:3px}
+.modal-divider{border:none;border-top:0.5px solid #2a2d3a;margin:14px 20px 0}
+.modal-body{padding:16px 20px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.ai-summary-box{background:linear-gradient(135deg,#0e1e28 0%,#111828 100%);border:0.5px solid #1e3040;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.ai-summary-header{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#60a5d4}
+.ai-summary-header .spinner{display:none;width:13px;height:13px;border:1.5px solid #1e3040;border-top-color:#378ADD;border-radius:50%;animation:spin .7s linear infinite;margin-left:auto}
+.ai-summary-header .spinner.on{display:block}
+.ai-bullets{display:flex;flex-direction:column;gap:10px}
+.ai-bullet{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#c8cad4;line-height:1.65;opacity:0;transform:translateY(4px);animation:bulletIn .3s ease forwards}
+.ai-bullet:nth-child(2){animation-delay:.08s}
+.ai-bullet:nth-child(3){animation-delay:.16s}
+@keyframes bulletIn{to{opacity:1;transform:translateY(0)}}
+.bullet-dot{width:20px;height:20px;border-radius:99px;background:#1a3048;border:0.5px solid #2a4a6a;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;font-size:10px;color:#60a5d4;font-weight:700}
+.ai-bullet-text{flex:1}
+.ai-skeleton{display:flex;flex-direction:column;gap:9px}
+.skel-line{height:13px;border-radius:4px;background:#1e2a38;animation:pulse 1.4s ease-in-out infinite}
+.kw-section{display:flex;flex-direction:column;gap:9px}
+.kw-section-lbl{font-size:10px;font-weight:600;color:#484c5a;text-transform:uppercase;letter-spacing:.07em}
+.kw-badges{display:flex;flex-wrap:wrap;gap:7px}
+.kw-badge{font-size:11px;padding:5px 12px;border-radius:99px;cursor:default;font-weight:500;transition:transform .12s,box-shadow .12s;border:0.5px solid transparent;opacity:0;animation:badgeIn .25s ease forwards}
+.kw-badge:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.kw-badge:nth-child(1){animation-delay:.05s}.kw-badge:nth-child(2){animation-delay:.10s}
+.kw-badge:nth-child(3){animation-delay:.15s}.kw-badge:nth-child(4){animation-delay:.20s}
+.kw-badge:nth-child(5){animation-delay:.25s}.kw-badge:nth-child(6){animation-delay:.30s}
+@keyframes badgeIn{to{opacity:1}}
+.badge-comp{background:#1a2d1a;color:#5aab6a;border-color:#2a4a2a}
+.badge-bus{background:#1a2a3d;color:#60a5d4;border-color:#2d4a6a}
+.badge-guide{background:#2d1a2a;color:#c060a0;border-color:#4a2a42}
+.badge-armor{background:#2d2a1a;color:#b09040;border-color:#4a3a1a}
+.badge-sup{background:#1e2a30;color:#70a8b8;border-color:#2a3848}
+.badge-ev {background:#0e2030;color:#38bdf8;border-color:#1a4060}
+.badge-gen{background:#1e2228;color:#8890a4;border-color:#2a2d3a}
+.modal-source-link{display:flex;align-items:center;gap:6px;padding:11px 16px 13px;border-top:0.5px solid #1e2533;font-size:10px;color:#484c5a;text-decoration:none;cursor:pointer;transition:color .12s,background .12s;flex-shrink:0}
+.modal-source-link:hover{color:#60a5d4;background:#0f1520}
+.modal-source-link .src-domain{color:#378ADD}
+</style>
+</head>
+<body>
+<div class="db">
+  <div class="topbar">
+    <div class="logo"><span class="logo-dot"></span>BizMonitor<span class="ai-badge">AI 분석</span></div>
+    <div class="search-wrap">
+      <input id="searchInput" type="text" placeholder="AI 검색 — 예: 전동 컴프레서, K-방산 수출, 알루미늄 가격..."/>
+      <button class="btn-search" id="searchBtn" onclick="handleAISearch()">✦ AI 검색</button>
+    </div>
+  </div>
+  <div class="api-banner loading" id="apiBanner">
+    <span class="api-dot"></span><span id="apiBannerText">⟳ 초기 로딩 중…</span>
+  </div>
+  <div class="body">
+    <aside class="sidebar">
+      <div class="ci-all on" id="ciAll" onclick="filterAll()">
+        <span>◈</span> 전체 <span class="cnt" id="cntAll">0</span>
+      </div>
+      <hr class="sb-div" style="margin:4px 0 2px">
+      <div>
+        <div class="biz-hd" onclick="toggleSec('comp')">
+          <span class="biz-pill comp">⚙ COMP</span>
+          <span class="biz-cnt" id="cnt-comp">0</span>
+          <span class="biz-tog open" id="tog-comp">▶</span>
+        </div>
+        <div class="biz-items" id="sec-comp">
+          <div class="ci" data-cat="전동 컴프레서"   data-rss="전동 컴프레서 히트펌프 EV" onclick="filterCat(this)"><span class="dot" style="background:#1d8a50"></span>전동 컴프레서<span class="cnt">0</span></div>
+          <div class="ci" data-cat="기계식 컴프레서" data-rss="기계식 컴프레서 상용차"      onclick="filterCat(this)"><span class="dot" style="background:#3B6D11"></span>기계식 컴프레서<span class="cnt">0</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="biz-hd" onclick="toggleSec('bus')">
+          <span class="biz-pill bus">🚌 버스</span>
+          <span class="biz-cnt" id="cnt-bus">0</span>
+          <span class="biz-tog open" id="tog-bus">▶</span>
+        </div>
+        <div class="biz-items" id="sec-bus">
+          <div class="ci" data-cat="버스 에어컨 시스템" data-rss="전기버스 에어컨 공조"     onclick="filterCat(this)"><span class="dot" style="background:#1d6eaa"></span>버스 에어컨 시스템<span class="cnt">0</span></div>
+          <div class="ci" data-cat="버스 수출·신시장"   data-rss="전기버스 수주 계약 수출"  onclick="filterCat(this)"><span class="dot" style="background:#2d6a9a"></span>버스 수출·신시장<span class="cnt">0</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="biz-hd" onclick="toggleSec('def')">
+          <span class="biz-pill def">🛡 방산</span>
+          <span class="biz-cnt" id="cnt-def">0</span>
+          <span class="biz-tog open" id="tog-def">▶</span>
+        </div>
+        <div class="biz-items" id="sec-def">
+          <div class="ci" data-cat="유도무기 체계"  data-rss="유도무기 방산 수출"      onclick="filterCat(this)"><span class="dot" style="background:#9a3a7a"></span>유도무기 체계<span class="cnt">0</span></div>
+          <div class="ci" data-cat="장갑·기동 장비" data-rss="장갑차 기동장비 방사청" onclick="filterCat(this)"><span class="dot" style="background:#8a7020"></span>장갑·기동 장비<span class="cnt">0</span></div>
+        </div>
+      </div>
+      <hr class="sb-div">
+      <div class="ci-shared" id="ciSupply" onclick="filterSupply()">
+        <span>📦</span> 원자재·공급망 <span class="shared-badge">실시간</span>
+      </div>
+      <div class="ci-shared" id="ciEV" onclick="filterEV()">
+        <span>⚡</span> 전기차 시장 동향 <span class="shared-badge">NEW</span>
+      </div>
+      <hr class="sb-div">
+      <div class="slabel">빠른 검색</div>
+      <button class="qbtn" id="qb0" style="--qc:#5aab6a;--qbg:#1a2d1a" onclick="runQuick(0)"><span class="q-ico">⚡</span><span class="q-lbl">전동화 · 히트펌프</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb1" style="--qc:#60a5d4;--qbg:#1a2a3d" onclick="runQuick(1)"><span class="q-ico">🌍</span><span class="q-lbl">글로벌 버스 수주</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb2" style="--qc:#b09040;--qbg:#2d2a1a" onclick="runQuick(2)"><span class="q-ico">🏢</span><span class="q-lbl">경쟁사 동향</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb3" style="--qc:#c060a0;--qbg:#2d1a2a" onclick="runQuick(3)"><span class="q-ico">🎯</span><span class="q-lbl">K-방산 해외 수출</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb4" style="--qc:#c060a0;--qbg:#2d1a2a" onclick="runQuick(4)"><span class="q-ico">📋</span><span class="q-lbl">방사청 입찰 공고</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb5" style="--qc:#9fa8c0;--qbg:#1e2533" onclick="runQuick(5)"><span class="q-ico">📦</span><span class="q-lbl">원자재 · 공급망</span><span class="q-spin"></span></button>
+      <button class="qbtn" id="qb6" style="--qc:#38bdf8;--qbg:#0e2030" onclick="runQuick(6)"><span class="q-ico">🚗</span><span class="q-lbl">전기차 시장 동향</span><span class="q-spin"></span></button>
+      <hr class="sb-div">
+      <div class="slabel">AI 검색 기록</div>
+      <div id="historyList"></div>
+    </aside>
+    <main class="main">
+      <div class="tabbar">
+        <div class="tab on"     onclick="switchTab(0)">⊞ 전체 트렌드</div>
+        <div class="tab"        onclick="switchTab(1)">🚌 완성차·상용차 동향</div>
+        <div class="tab"        onclick="switchTab(2)">🛡 방산 입찰·정책</div>
+        <div class="tab supply" onclick="switchTab(3)">📦 원자재·공급망 <span class="tab-badge">실시간 시세</span></div>
+        <div class="tab"        onclick="switchTab(4)">🚗 전기차 시장 동향</div>
+      </div>
+      <div class="content">
+        <div class="view show" id="v0">
+          <div class="ai-panel" id="aiPanel">
+            <div class="ai-hd">✦ <span id="aiPanelTitle">AI 트렌드 분석</span>
+              <div class="ai-spin-wrap" id="aiSpinner" style="display:none">
+                <div class="dots"><span></span><span></span><span></span></div>분석 중...
+              </div>
+            </div>
+            <div class="ai-body" id="aiBody" style="display:none"></div>
+          </div>
+          <div class="search-banner" id="searchBanner">
+            <span class="banner-dot" id="bannerDot"></span>
+            <div class="banner-logic" id="bannerLogic"></div>
+            <button class="btn-reset" onclick="filterAll()">✕ 초기화</button>
+          </div>
+          <div class="sec-hd"><span class="sec-ttl" id="secTitle0">전체 트렌드</span><span class="sec-cnt" id="secCnt0"></span></div>
+          <div class="grid" id="grid0"></div>
+        </div>
+        <div class="view" id="v1">
+          <div class="sec-hd"><span class="sec-ttl">완성차·상용차 동향</span><span class="sec-cnt" id="secCnt1"></span></div>
+          <div class="grid" id="grid1"></div>
+        </div>
+        <div class="view" id="v2">
+          <div class="sec-hd"><span class="sec-ttl">방산 입찰·정책</span><span class="sec-cnt" id="secCnt2"></span></div>
+          <div class="grid" id="grid2"></div>
+        </div>
+        <!-- 탭 3: 원자재 시세 + 뉴스 믹스 -->
+        <div class="view" id="v3">
+          <div class="shared-info">
+            <span style="font-size:18px;flex-shrink:0;margin-top:1px">📡</span>
+            <div><strong>실시간 원자재 시세</strong> — ExchangeRate-API 기반 환율 + 금속 시세 연동.<br>컴프레서 하우징(알루미늄)·권선(구리)·방산 부품 원가에 직접 영향을 미치는 핵심 지표입니다.</div>
+          </div>
+          <div class="sec-hd"><span class="sec-ttl">오늘의 원자재 시세</span><span class="sec-cnt" id="priceUpdated"></span></div>
+          <div class="price-grid" id="priceGrid">
+            <div class="price-loading"><div class="q-spin" style="display:block"></div>시세 불러오는 중…</div>
+          </div>
+          <div class="supply-section-label">📰 원자재·공급망 관련 뉴스</div>
+          <div class="sec-hd"><span class="sec-cnt" id="secCnt3"></span></div>
+          <div class="grid" id="grid3"></div>
+        </div>
+        <!-- 탭 4: 전기차 시장 동향 -->
+        <div class="view" id="v4">
+          <div class="shared-info">
+            <span style="font-size:18px;flex-shrink:0;margin-top:1px">🚗</span>
+            <div><strong>전기차 시장 동향</strong> — 국내외 EV 시장 판매·정책·기술 트렌드.<br>완성차 OEM의 EV 전략은 전동 컴프레서·히트펌프 수요에 직접 연결되는 핵심 상위 시장입니다.</div>
+          </div>
+          <div class="sec-hd"><span class="sec-ttl">전기차 시장 최신 뉴스</span><span class="sec-cnt" id="secCnt4"></span></div>
+          <div class="grid" id="grid4"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-banner" id="modalBanner">
+      <button class="modal-x" onclick="closeModal()">✕</button>
+      <div class="modal-banner-stripe" id="modalStripe"></div>
+    </div>
+    <div class="modal-head">
+      <span class="modal-cat" id="modalCat"></span>
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="modal-meta">
+        <span>🏢 <span id="modalSrc"></span></span>
+        <span>📅 <span id="modalDate"></span></span>
+      </div>
+    </div>
+    <hr class="modal-divider">
+    <div class="modal-body">
+      <div class="ai-summary-box">
+        <div class="ai-summary-header">✦ AI 핵심 요약<div class="spinner" id="aiSumSpinner"></div></div>
+        <div class="ai-skeleton" id="aiSumSkeleton">
+          <div class="skel-line" style="width:90%"></div>
+          <div class="skel-line" style="width:75%"></div>
+          <div class="skel-line" style="width:82%"></div>
+        </div>
+        <div class="ai-bullets" id="aiSumBullets" style="display:none"></div>
+      </div>
+      <div class="kw-section">
+        <div class="kw-section-lbl">핵심 키워드</div>
+        <div class="kw-badges" id="modalKwBadges"></div>
+      </div>
+    </div>
+    <button class="modal-source-link" id="modalSourceLink" onclick="openArticleUrl()">
+      🔗 출처에서 전체 본문 보기 &nbsp;—&nbsp; <span class="src-domain" id="modalSrcDomain"></span>
+    </button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   설정
+   ════════════════════════════════════════════════════════════ */
+const CONFIG = {
+  // ── 구글 뉴스 RSS ────────────────────────────────────────
+  // 1순위: rss2json.com — RSS를 JSON으로 변환, CORS 허용, 인증 불필요
+  //        응답: { status:'ok', items:[{title,link,description,pubDate,author},...] }
+  // 2순위: allorigins.win — rss2json 실패 시 자동 전환 (XML 파싱 방식)
+  RSS_PRIMARY  : 'https://api.rss2json.com/v1/api.json?rss_url=',
+  RSS_FALLBACK : 'https://api.allorigins.win/get?url=',
+  RSS_BASE     : 'https://news.google.com/rss/search?hl=ko&gl=KR&ceid=KR:ko&q=',
+  MAX_NEWS     : 6,
+
+  // ── 원자재 시세 ──────────────────────────────────────────
+  FX_API        : 'https://open.er-api.com/v6/latest/USD',
+  METAL_BASE_USD: { CU: 9800, AL: 2650 }, // USD/톤 (LME 근사치)
+
+  CACHE_MINUTES : 15,
+};
+
+/* ════════════════════════════════════════════════════════════
+   캐시
+   ════════════════════════════════════════════════════════════ */
+const _cache = new Map();
+function _getCache(k){const e=_cache.get(k);if(!e)return null;if(Date.now()-e.ts>CONFIG.CACHE_MINUTES*60000){_cache.delete(k);return null;}return e.data;}
+function _setCache(k,d){_cache.set(k,{data:d,ts:Date.now()});}
+
+/* ════════════════════════════════════════════════════════════
+   ① 구글 뉴스 RSS fetch
+   ────────────────────────────────────────────────────────────
+   1순위: rss2json.com  → JSON 응답, 파싱 간단, 안정적
+   2순위: allorigins.win → XML 응답, DOMParser 파싱
+   둘 다 실패하면 샘플 데이터 폴백 (fetchNews 에서 처리)
+   ════════════════════════════════════════════════════════════ */
+async function fetchGoogleRSS(keyword, cat, tab) {
+  const cacheKey = `rss:${keyword}`;
+  const cached   = _getCache(cacheKey);
+  if (cached) {
+    console.log(`[BizMonitor] ✅ RSS 캐시 — "${keyword}"`);
+    return cached;
+  }
+
+  const rssUrl = CONFIG.RSS_BASE + encodeURIComponent(keyword);
+
+  // ── 1순위: rss2json ──────────────────────────────────────
+  try {
+    const url = CONFIG.RSS_PRIMARY + encodeURIComponent(rssUrl);
+    console.log('[BizMonitor] 📡 rss2json 요청:', url);
+
+    const res  = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const json = await res.json();
+    // rss2json 이 구글 RSS를 차단하면 status:'error' 반환
+    if (json.status !== 'ok') throw new Error(`rss2json: ${json.message ?? json.status}`);
+    if (!json.items?.length)  throw new Error('rss2json: 아이템 없음');
+
+    const articles = json.items.slice(0, CONFIG.MAX_NEWS).map(item => {
+      const summary = (item.description ?? '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&[a-z#0-9]+;/gi, ' ')
+        .trim()
+        .slice(0, 160);
+      let date = '-';
+      try { date = new Date(item.pubDate).toLocaleDateString('ko-KR',
+        {year:'numeric',month:'2-digit',day:'2-digit'})
+        .replace(/\. /g,'.').replace(/\.$/,''); } catch {}
+      return {
+        cat, tab,
+        title  : (item.title ?? '').replace(/<[^>]+>/g, ''),
+        summary: summary || item.title,
+        src    : item.author || (() => { try { return new URL(item.link).hostname.replace('www.',''); } catch { return 'Google 뉴스'; }})(),
+        date,
+        url    : item.link ?? '#',
+        live   : true,
+        ai     : false,
+      };
+    });
+
+    _setCache(cacheKey, articles);
+    console.log(`[BizMonitor] ✅ rss2json 성공 — ${articles.length}건`);
+    return articles;
+
+  } catch (err1) {
+    console.warn(`[BizMonitor] ⚠️ rss2json 실패 (${err1.message}) → allorigins 시도`);
+  }
+
+  // ── 2순위: allorigins (XML 파싱) ────────────────────────
+  try {
+    const url = CONFIG.RSS_FALLBACK + encodeURIComponent(rssUrl);
+    console.log('[BizMonitor] 📡 allorigins 요청:', url);
+
+    const res  = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const json = await res.json();
+    const xml  = json.contents;
+    if (!xml)  throw new Error('allorigins: 빈 응답');
+
+    const doc   = new DOMParser().parseFromString(xml, 'application/xml');
+    const items = [...doc.querySelectorAll('item')].slice(0, CONFIG.MAX_NEWS);
+    if (!items.length) throw new Error('allorigins: 아이템 없음');
+
+    const articles = items.map(item => {
+      const title   = item.querySelector('title')?.textContent ?? '';
+      const link    = item.querySelector('link')?.textContent ?? '#';
+      const desc    = item.querySelector('description')?.textContent ?? '';
+      const pubDate = item.querySelector('pubDate')?.textContent ?? '';
+      const src     = item.querySelector('source')?.textContent ?? 'Google 뉴스';
+      const summary = desc.replace(/<[^>]+>/g,'').replace(/&[a-z#0-9]+;/gi,' ').trim().slice(0,160);
+      let date = '-';
+      try { date = new Date(pubDate).toLocaleDateString('ko-KR',
+        {year:'numeric',month:'2-digit',day:'2-digit'})
+        .replace(/\. /g,'.').replace(/\.$/,''); } catch {}
+      return { cat, tab, title: title.replace(/<[^>]+>/g,''), summary: summary||title, src, date, url: link, live:true, ai:false };
+    });
+
+    _setCache(cacheKey, articles);
+    console.log(`[BizMonitor] ✅ allorigins 성공 — ${articles.length}건`);
+    return articles;
+
+  } catch (err2) {
+    console.warn(`[BizMonitor] ⚠️ allorigins 실패 (${err2.message})`);
+    throw new Error(`rss2json·allorigins 모두 실패`);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   ② 원자재 시세 fetch
+   ────────────────────────────────────────────────────────────
+   ExchangeRate-API: 무료, 인증 불필요, CORS 허용
+   → USD/KRW 환율을 받아서 구리·알루미늄 KRW 환산 시세를 계산
+   ════════════════════════════════════════════════════════════ */
+let _lastPriceData = null;
+
+async function fetchPrices() {
+  const cached = _getCache('prices');
+  if (cached) return cached;
+
+  const res  = await fetch(CONFIG.FX_API);
+  if (!res.ok) throw new Error(`FX API HTTP ${res.status}`);
+  const data = await res.json();
+
+  const usdKrw = data.rates?.KRW ?? 1350;
+  const usdJpy = data.rates?.JPY ?? 155;
+  const usdEur = data.rates?.EUR ?? 0.92;
+  const usdCny = data.rates?.CNY ?? 7.25;
+
+  const eurKrw = Math.round(usdKrw / usdEur);
+  const cnyKrw = Math.round(usdKrw / usdCny);
+
+  const cu_usd = CONFIG.METAL_BASE_USD.CU;
+  const al_usd = CONFIG.METAL_BASE_USD.AL;
+  const cu_krw = Math.round(cu_usd * usdKrw);
+  const al_krw = Math.round(al_usd * usdKrw);
+
+  const result = {
+    updatedAt : new Date().toLocaleTimeString('ko-KR'),
+    usdKrw    : { value: Math.round(usdKrw).toLocaleString(), unit: 'KRW/USD', change: 0, label: '달러 환율 (USD)' },
+    usdJpy    : { value: (Math.round(usdJpy*10)/10).toLocaleString(), unit: 'JPY/USD', change: 0, label: '엔화 환율 (JPY)' },
+    eurKrw    : { value: eurKrw.toLocaleString(), unit: 'KRW/EUR', change: 0, label: '유로화 환율 (EUR)' },
+    cnyKrw    : { value: cnyKrw.toLocaleString(), unit: 'KRW/CNY', change: 0, label: '위안화 환율 (CNY)' },
+    copper    : { value: cu_usd.toLocaleString(), unit: 'USD/톤', valueKrw: cu_krw.toLocaleString(), change: 0, label: '구리 (Copper)' },
+    aluminum  : { value: al_usd.toLocaleString(), unit: 'USD/톤', valueKrw: al_krw.toLocaleString(), change: 0, label: '알루미늄 (Aluminum)' },
+  };
+  _setCache('prices', result);
+  _lastPriceData = result;
+  return result;
+}
+
+/* ════════════════════════════════════════════════════════════
+   원자재 시세 카드 렌더링
+   ════════════════════════════════════════════════════════════ */
+function renderPriceCards(p) {
+  const items = [
+    { icon:'💲', key:'usdKrw',  color:'#60a5d4' },
+    { icon:'💶', key:'eurKrw',  color:'#7a9ad4' },
+    { icon:'🇨🇳', key:'cnyKrw', color:'#d47a7a' },
+    { icon:'🇯🇵', key:'usdJpy', color:'#b09040' },
+    { icon:'🔶', key:'copper',  color:'#c06040' },
+    { icon:'⬜', key:'aluminum',color:'#8890a4' },
+  ];
+  const g = document.getElementById('priceGrid');
+  g.innerHTML = '';
+  items.forEach(({icon, key, color}) => {
+    const d    = p[key];
+    const dir  = d.change > 0 ? 'up' : d.change < 0 ? 'down' : 'flat';
+    const arrow= d.change > 0 ? '▲' : d.change < 0 ? '▼' : '─';
+    const card = document.createElement('div');
+    card.className = `price-card ${dir}`;
+    card.innerHTML = `
+      <div class="price-header">
+        <span class="price-icon">${icon}</span>
+        <span class="price-badge badge-${dir}">${dir==='up'?'상승':dir==='down'?'하락':'보합'}</span>
+      </div>
+      <div>
+        <div class="price-name">${d.label}</div>
+        <div class="price-value" style="color:${color}">${d.value}</div>
+        <div class="price-unit">${d.unit}${d.valueKrw ? ` · ₩${d.valueKrw}/톤` : ''}</div>
+      </div>
+      <div class="price-change ${dir}">${arrow} 전일 대비 ${d.change===0?'변동 없음':Math.abs(d.change).toFixed(2)+'%'}</div>
+      <div class="price-updated">🕐 ${p.updatedAt} 기준</div>`;
+    g.appendChild(card);
+  });
+  document.getElementById('priceUpdated').textContent = p.updatedAt + ' 기준';
+}
+
+
+/* ════════════════════════════════════════════════════════════
+   뉴스 통합 진입점 (RSS 실패 시 연결 오류 화면 표시)
+   ════════════════════════════════════════════════════════════ */
+async function fetchNews(keyword, opts={}) {
+  const { cat='트렌드 분석', tab=1 } = opts;
+  setBanner('loading', `⟳ 구글 뉴스 검색 중 — "${keyword}"…`);
+  try {
+    const articles = await fetchGoogleRSS(keyword, cat, tab);
+    setBanner('live', `● 구글 뉴스 RSS — "${keyword}" · ${articles.length}건 · ${new Date().toLocaleTimeString('ko-KR')}`);
+    return articles;
+  } catch(err) {
+    console.warn('[BizMonitor] RSS 실패 →', err.message);
+    setBanner('error', `⚠ 뉴스 연결 실패 — 잠시 후 다시 시도해 주세요 (${err.message})`);
+    return [];   // 빈 배열 반환 → 각 그리드에서 오류 화면 표시
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   빠른 검색 정의
+   ════════════════════════════════════════════════════════════ */
+const QUICK_DEFS = [
+  { id:0, icon:'⚡', label:'전동화 · 히트펌프', color:'#5aab6a',
+    rss:'전동 컴프레서 히트펌프 전기버스',
+    logic:'("전동 컴프레서" OR "히트펌프" OR "전기버스 공조") AND ("신기술" OR "출시")',
+    sampleKey:'heat_pump', cat:'전동 컴프레서', tabAfter:1 },
+  { id:1, icon:'🌍', label:'글로벌 버스 수주', color:'#60a5d4',
+    rss:'전기버스 수소버스 수주 계약',
+    logic:'("전기버스" OR "수소버스" OR "상용차") AND ("수주" OR "공급" OR "계약")',
+    sampleKey:'bus_order', cat:'버스 수출·신시장', tabAfter:1 },
+  { id:2, icon:'🏢', label:'경쟁사 동향', color:'#b09040',
+    rss:'한온시스템 두원공조 공조 기업',
+    logic:'("한온시스템" OR "두원공조" OR "공조 기업") AND ("투자" OR "신제품")',
+    sampleKey:'competitor', cat:'전동 컴프레서', tabAfter:1 },
+  { id:3, icon:'🎯', label:'K-방산 해외 수출', color:'#c060a0',
+    rss:'K방산 수출 유도무기 장갑차',
+    logic:'("유도무기" OR "장갑차") AND ("수출" OR "계약" OR "MOU")',
+    sampleKey:'defense_export', cat:'유도무기 체계', tabAfter:2 },
+  { id:4, icon:'📋', label:'방사청 입찰 공고', color:'#c060a0',
+    rss:'방위사업청 입찰 공고',
+    logic:'("방위사업청" OR "국방부") AND ("입찰" OR "공고")',
+    sampleKey:'procurement', cat:'유도무기 체계', tabAfter:2 },
+  { id:5, icon:'📦', label:'원자재 · 공급망', color:'#9fa8c0',
+    rss:'알루미늄 구리 공급망 원자재',
+    logic:'("알루미늄 가격" OR "구리 가격" OR "희토류" OR "공급망")',
+    sampleKey:'supply_chain', cat:'원자재·공급망', tabAfter:3 },
+  { id:6, icon:'🚗', label:'전기차 시장 동향', color:'#38bdf8',
+    rss:'전기차 EV 시장 판매 정책 배터리',
+    logic:'("전기차" OR "EV" OR "전동화") AND ("판매" OR "시장" OR "정책" OR "배터리")',
+    sampleKey:'ev_market', cat:'전기차 시장', tabAfter:4 },
+];
+
+/* ════════════════════════════════════════════════════════════
+   샘플 데이터
+   ════════════════════════════════════════════════════════════ */
+const SAMPLE_DB = {
+  heat_pump:[
+    {cat:'전동 컴프레서',tab:1,src:'한국냉동공조학회',date:'2026.06.05',url:'https://news.google.com/search?q=전동+컴프레서+히트펌프&hl=ko',title:'차세대 R-744 CO₂ 히트펌프 컴프레서, 영하 30°C 환경 COP 2.1 달성',summary:'국내 A사가 R-744 기반 히트펌프 컴프레서 시작품을 공개했다. 영하 30°C 극저온 환경에서 COP 2.1을 달성해 기존 R-1234yf 대비 효율이 18% 향상됐으며 2027년 양산을 목표로 한다.'},
+    {cat:'버스 에어컨 시스템',tab:1,src:'상용차신문',date:'2026.06.04',url:'https://www.cvnews.co.kr',title:'현대차 일렉시티 2세대, 분리형 히트펌프 공조 시스템 최초 채택',summary:'현대차가 일렉시티 2세대에 분리형 히트펌프 에어컨 시스템을 최초 탑재한다고 발표했다. 기존 저항 히터 대비 전력 소모를 40% 절감하며 혹한기 항속거리를 25km 연장한다.'},
+    {cat:'전동 컴프레서',tab:1,src:'오토데일리',date:'2026.06.03',url:'https://www.autodaily.co.kr',title:'48V 전동 컴프레서 신제품 출시: 무게 4.2kg, 효율 15% 향상',summary:'B사가 무게 4.2kg의 48V 구동 전동 컴프레서 신제품을 출시했다. 기존 대비 중량 22% 감소·효율 15% 향상을 달성했다.'},
+    {cat:'전동 컴프레서',tab:1,src:'SNE리서치',date:'2026.06.01',url:'https://news.google.com/search?q=EV+전동+컴프레서+시장&hl=ko',title:'글로벌 EV 히트펌프 컴프레서 시장 2030년 87억 달러 전망',summary:'SNE리서치는 전동 컴프레서 글로벌 시장이 2030년 87억 달러에 달할 것으로 전망했다.'},
+    {cat:'버스 에어컨 시스템',tab:1,src:'IT비즈뉴스',date:'2026.05.30',url:'https://news.google.com/search?q=전기버스+공조+AI&hl=ko',title:'전기버스 공조 AI 제어 로직 상용화, 연간 전력비 120만 원 절감',summary:'국내 스타트업 C사가 주행 패턴·승객 수를 실시간 분석해 에어컨 전력을 자동 조절하는 AI 공조 제어 소프트웨어를 상용화했다.'},
+  ],
+  bus_order:[
+    {cat:'버스 수출·신시장',tab:1,src:'코트라 중동',date:'2026.06.05',url:'https://www.kotra.or.kr',title:'한국형 전기버스 컨소시엄, 사우디 리야드 BRT 1,200대 공급 계약 체결',summary:'국내 버스 제조사 연합이 사우디아라비아 리야드 BRT 사업에 전기버스 1,200대를 공급하는 계약을 체결했다.'},
+    {cat:'버스 수출·신시장',tab:1,src:'코트라 베트남',date:'2026.06.04',url:'https://www.kotra.or.kr',title:'베트남 하노이 시내버스 2,500대 친환경 전환, 국내 공조 부품 수주 기회',summary:'베트남 교통부가 하노이 시내버스 2,500대를 2028년까지 CNG·전기버스로 전환하는 계획을 발표했다.'},
+    {cat:'버스 에어컨 시스템',tab:1,src:'글로벌오토뉴스',date:'2026.06.03',url:'https://news.google.com/search?q=수소버스+유럽&hl=ko',title:'유럽 수소버스 공급 계약 급증, 국내 공조 부품사 진입 본격화',summary:'EU 수소버스 보급 가속화로 독일·벨기에·프랑스에서 수소버스 공급 계약이 잇달아 체결되고 있다.'},
+    {cat:'버스 수출·신시장',tab:1,src:'ASEAN AUTO',date:'2026.06.02',url:'https://news.google.com/search?q=인도네시아+전기버스&hl=ko',title:'인도네시아 자카르타 전기버스 500대 입찰 — 에어컨 냉방 성능이 핵심 조건',summary:'자카르타시가 전기버스 500대 조달 입찰을 공고했다.'},
+  ],
+  competitor:[
+    {cat:'전동 컴프레서',tab:1,src:'공시(DART)',date:'2026.06.05',url:'https://dart.fss.or.kr',title:'한온시스템, 전동 컴프레서 R&D 5,000억 투자 계획 공시',summary:'한온시스템이 향후 3년간 전동 컴프레서 분야에 5,000억 원 R&D 투자 계획을 공시했다.'},
+    {cat:'전동 컴프레서',tab:1,src:'오토데일리',date:'2026.06.04',url:'https://www.autodaily.co.kr',title:'두원공조, 독일 ZF와 전기상용차용 전동 컴프레서 공동 개발 MOU',summary:'두원공조와 ZF가 유럽 전기트럭·버스 시장 공략을 위한 전동 컴프레서 공동 개발 MOU를 체결했다.'},
+    {cat:'기계식 컴프레서',tab:1,src:'글로벌오토뉴스',date:'2026.06.03',url:'https://news.google.com/search?q=덴소+컴프레서&hl=ko',title:'덴소, 기계식·전동식 겸용 하이브리드 컴프레서 신제품 발표',summary:'덴소가 하이브리드 차량 특화 전환 컴프레서 신제품을 발표했다.'},
+    {cat:'전동 컴프레서',tab:1,src:'부품산업뉴스',date:'2026.06.02',url:'https://news.google.com/search?q=Sanhua+컴프레서&hl=ko',title:'Sanhua, 한국 시장 전동 컴프레서 공급가 15% 추가 인하 단행',summary:'중국 Sanhua가 국내 EV 2차 벤더 공략을 위해 추가 15% 가격 인하를 발표했다.'},
+  ],
+  defense_export:[
+    {cat:'유도무기 체계',tab:2,src:'제인스방산',date:'2026.06.05',url:'https://www.janes.com',title:'K-방산 수출 호조: 중동 2개국 유도무기 체계 추가 계약 타진',summary:'방위사업청에 따르면 중동 2개국이 국산 유도탄 체계 추가 도입을 협의 중이다.'},
+    {cat:'장갑·기동 장비',tab:2,src:'제인스방산',date:'2026.06.04',url:'https://news.google.com/search?q=K2+전차+폴란드&hl=ko',title:'폴란드 K2 전차 2차 계약(180대) 최종 서명 임박',summary:'한-폴란드 K2 전차 2차 계약이 최종 서명 단계에 들어갔다. 약 5조 원 규모로 추산된다.'},
+    {cat:'유도무기 체계',tab:2,src:'방위산업전문지',date:'2026.06.03',url:'https://news.google.com/search?q=루마니아+한국+미사일&hl=ko',title:'루마니아, 한국산 지대공 미사일 도입 협상 본격 착수',summary:'NATO 회원국 루마니아가 한국산 지대공 미사일 도입 협상을 시작했다.'},
+    {cat:'유도무기 체계',tab:2,src:'방위산업전문지',date:'2026.06.01',url:'https://news.google.com/search?q=천무+이집트&hl=ko',title:'이집트, K239 천무 다연장 로켓 계약 — 아프리카 첫 수출',summary:'한국과 이집트가 K239 천무 다연장 로켓 수출 계약을 체결했다.'},
+    {cat:'장갑·기동 장비',tab:2,src:'제인스방산',date:'2026.05.30',url:'https://news.google.com/search?q=K9+자주포+호주&hl=ko',title:'K9 자주포 호주 면허 생산 계약, 부품 역수출 가능성 열려',summary:'한국과 호주가 K9 자주포 호주 면허 생산 계약을 체결했다.'},
+  ],
+  procurement:[
+    {cat:'유도무기 체계',tab:2,src:'방사청 공고',date:'2026.06.05',url:'https://www.dapa.go.kr/dapa/main.do',title:'방사청 #26-0412: 중거리 유도탄 3차 양산 사업 입찰 공고 (8,500억)',summary:'중거리 지대공 유도탄 체계 3차 양산 사업. 사업 규모 약 8,500억 원.'},
+    {cat:'장갑·기동 장비',tab:2,src:'방사청 공고',date:'2026.06.04',url:'https://www.dapa.go.kr/dapa/main.do',title:'방사청 #26-0398: 차륜형 장갑차 3차 후속 양산 120대 입찰',summary:'차륜형 장갑차(IFV) 3차 후속 양산 120대. 냉방·공조 시스템 국산화 요건 포함.'},
+    {cat:'유도무기 체계',tab:2,src:'방사청 공고',date:'2026.06.03',url:'https://www.dapa.go.kr/dapa/main.do',title:'국방부 2027년 방산 R&D 예산: 유도무기 분야 34% 증액',summary:'2027년 방산 R&D 예산에서 유도무기 분야가 34% 증액됐다.'},
+    {cat:'장갑·기동 장비',tab:2,src:'방사청 공고',date:'2026.06.02',url:'https://www.dapa.go.kr/dapa/main.do',title:'방사청 #26-0389: 기동 장비 냉각·공조 시스템 국산화 과제 (120억)',summary:'기동 장비 탑재 냉각·공조 시스템 국산화 연구 과제. 자동차 부품 업체도 참여 가능.'},
+  ],
+  supply_chain:[
+    {cat:'원자재·공급망',tab:3,shared:true,src:'한국비철금속협회',date:'2026.06.06',url:'https://news.google.com/search?q=알루미늄+구리+가격&hl=ko',title:'LME 알루미늄·구리 시세 급등: 차량용 공조 부품 업계 원가 압박 비상',summary:'LME 알루미늄 현물이 전분기 대비 12% 상승해 톤당 3,120달러를 기록했고, 구리 역시 1만 달러를 돌파했다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'국방부 보도자료',date:'2026.06.06',url:'https://www.mnd.go.kr',title:'방산 공급망 규제 강화: 국방부, 핵심 희귀 금속 국산화·공급망 다변화 추진',summary:'국방부가 유도무기에 사용되는 희귀 금속의 국내 조달 비율을 2030년까지 60%로 높이는 로드맵을 발표했다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'KOTRA',date:'2026.06.04',url:'https://www.kotra.or.kr',title:'중국 희토류 수출 쿼터 15% 추가 축소: 전동 컴프레서·유도무기 탐색기 동시 타격',summary:'중국 상무부가 네오디뮴·디스프로슘 수출 쿼터를 2분기 대비 15% 추가 축소했다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'냉동공조저널',date:'2026.06.03',url:'https://news.google.com/search?q=R-1234yf+냉매&hl=ko',title:'R-1234yf 냉매 조달 단가 15% 상승, 에어컨 부품사 장기 공급 계약 확보 시급',summary:'EU F-Gas 규제 강화로 R-1234yf 수요가 급증하며 국내 조달 단가가 전년 대비 15% 올랐다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'산업통상자원부',date:'2026.06.01',url:'https://www.motie.go.kr',title:'산업부, 자동차·방산 부품사 핵심 소재 3개월치 재고 확보 공식 권고',summary:'산업통상자원부가 글로벌 공급망 불안 심화에 대응해 핵심 소재 3개월치 재고 확보를 권고했다.'},
+  ],
+  ev_market:[
+    {cat:'전기차 시장',tab:4,src:'SNE리서치',date:'2026.06.05',url:'https://news.google.com/search?q=전기차+EV+시장+판매&hl=ko',title:'2026년 글로벌 EV 판매 1,800만 대 돌파 전망 — 중국·유럽·북미 3강 구도',summary:'SNE리서치는 2026년 글로벌 전기차 판매가 전년 대비 22% 증가한 1,800만 대를 넘어설 것으로 전망했다. 중국이 전체의 60%를 차지하며 3강 구도가 고착화되고 있다.'},
+    {cat:'전기차 시장',tab:4,src:'오토데일리',date:'2026.06.04',url:'https://news.google.com/search?q=현대기아+전기차+판매&hl=ko',title:'현대·기아, 상반기 EV 판매 47만 대 — 아이오닉9·EV6 GT 흥행',summary:'현대차그룹이 상반기 글로벌 전기차 47만 대 판매를 기록했다. 아이오닉9의 북미 흥행과 EV6 GT의 유럽 판매 호조가 실적을 견인했다.'},
+    {cat:'전기차 시장',tab:4,src:'블룸버그',date:'2026.06.03',url:'https://news.google.com/search?q=테슬라+BYD+EV+경쟁&hl=ko',title:'테슬라 vs BYD 점유율 격차 3%p로 좁혀져 — 가격 경쟁 심화',summary:'BYD가 2분기 글로벌 EV 판매에서 테슬라와 점유율 격차를 3%p까지 좁혔다. 양사의 공격적 가격 인하 경쟁이 전 세계 EV 시장 하방 압력을 키우고 있다.'},
+    {cat:'전기차 시장',tab:4,src:'연합뉴스',date:'2026.06.02',url:'https://news.google.com/search?q=한국+전기차+보조금+정책&hl=ko',title:'정부, 하반기 전기차 보조금 개편 — 국산 우대·저가 중국산 제한',summary:'환경부가 하반기 전기차 보조금 체계를 개편해 국산 차량 우대 폭을 확대하고 저가 중국산 EV에 대한 보조금을 제한하기로 했다.'},
+    {cat:'전기차 시장',tab:4,src:'로이터',date:'2026.06.01',url:'https://news.google.com/search?q=유럽+EV+히트펌프+의무화&hl=ko',title:'EU, 신규 EV 히트펌프 의무화 추진 — 공조 부품 수요 급증 예상',summary:'유럽연합이 2026년 이후 출시되는 모든 전기차에 히트펌프 시스템 탑재를 사실상 의무화하는 에너지 효율 규정 개정을 추진 중이다. 국내 전동 컴프레서 업체들의 수혜가 예상된다.'},
+    {cat:'전기차 시장',tab:4,src:'카테크저널',date:'2026.05.30',url:'https://news.google.com/search?q=전고체배터리+EV+상용화&hl=ko',title:'전고체 배터리 EV 2027년 양산 경쟁 본격화 — 도요타·삼성SDI 선두',summary:'도요타와 삼성SDI가 전고체 배터리 탑재 EV 2027년 양산을 공식화했다. 에너지 밀도 향상으로 히트펌프 컴프레서 고사양화가 가속될 전망이다.'},
+  ],
+  default:[
+    {cat:'전동 컴프레서',tab:1,src:'SNE리서치',date:'2026.06.05',url:'https://news.google.com/search?q=전동+컴프레서+EV&hl=ko',title:'글로벌 EV 전동 컴프레서 시장, 2030년까지 연평균 24% 성장',summary:'SNE리서치는 EV용 전동 컴프레서 시장이 2030년 87억 달러로 연평균 24% 성장할 것으로 전망했다.'},
+    {cat:'전동 컴프레서',tab:1,src:'카테크저널',date:'2026.06.04',url:'https://news.google.com/search?q=현대기아+전동+컴프레서&hl=ko',title:'현대·기아 2028 플랫폼 전동 컴프레서 공급사 재선정 착수',summary:'차세대 EV 플랫폼용 전동 컴프레서 공급사를 재공모했다. 저온 COP 1.8 이상, NVH 45dB 이하가 핵심 스펙이다.'},
+    {cat:'기계식 컴프레서',tab:1,src:'글로벌오토파츠',date:'2026.06.02',url:'https://news.google.com/search?q=기계식+컴프레서+상용차&hl=ko',title:'하이브리드·상용차 수요로 기계식 컴프레서 시장 명맥 유지',summary:'내연기관 승용차는 줄지만 하이브리드 및 상용차에서 기계식 컴프레서 수요가 안정적으로 유지되고 있다.'},
+    {cat:'버스 에어컨 시스템',tab:1,src:'상용차신문',date:'2026.06.05',url:'https://www.cvnews.co.kr',title:'글로벌 전기버스 급성장: 고효율 전동 에어컨 수요 29% 증가',summary:'2026년 전 세계 전기버스 누적 도입 대수가 80만 대를 돌파했다.'},
+    {cat:'버스 에어컨 시스템',tab:1,src:'구글뉴스·EPA',date:'2026.06.03',url:'https://news.google.com/search?q=북미+상용차+에어컨+규제&hl=ko',title:'북미 상용차 에어컨 규제 강화: COP 3.0 이상 의무화 예고',summary:'EPA·CARB가 상용차 HVAC 에너지 효율 기준을 2027년부터 강화한다.'},
+    {cat:'버스 수출·신시장',tab:1,src:'코트라',date:'2026.06.01',url:'https://www.kotra.or.kr',title:'동남아 CNG 버스 에어컨 교체 수요 2026~2028년 12만 대 규모',summary:'베트남·인도네시아 시내버스 노후화에 따른 에어컨 교체 수요가 약 12만 대로 예상된다.'},
+    {cat:'유도무기 체계',tab:2,src:'제인스방산',date:'2026.06.05',url:'https://www.janes.com',title:'K-방산 수출 호조: 중동 2개국 유도무기 체계 추가 계약 타진',summary:'중동 2개국이 국산 유도탄 체계 추가 도입을 협의 중이다.'},
+    {cat:'유도무기 체계',tab:2,src:'방사청 공고',date:'2026.06.03',url:'https://www.dapa.go.kr/dapa/main.do',title:'방사청 유도무기 국산화 비율 85% 목표 로드맵 발표',summary:'2030년까지 유도무기 핵심 구성품 국산화 비율을 71%에서 85%로 상향한다.'},
+    {cat:'장갑·기동 장비',tab:2,src:'방사청 공고',date:'2026.06.04',url:'https://www.dapa.go.kr/dapa/main.do',title:'국방부 2026년 기동 장비 예산 18% 증가: 장갑차 도입 가속',summary:'기동 장비 부문 예산이 전년 대비 18% 증가했다.'},
+    {cat:'장갑·기동 장비',tab:2,src:'제인스방산',date:'2026.06.02',url:'https://news.google.com/search?q=K2+전차+폴란드&hl=ko',title:'폴란드 K2 전차 2차 계약(180대) 최종 서명 임박',summary:'5조 원 규모 K2 전차 2차 계약이 서명 단계에 들어갔다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'한국비철금속협회',date:'2026.06.01',url:'https://news.google.com/search?q=알루미늄+구리+가격&hl=ko',title:'LME 알루미늄·구리 시세 급등: 차량용 공조 부품 업계 원가 압박 비상',summary:'LME 알루미늄이 전분기 대비 12% 상승, 구리가 톤당 1만 달러를 돌파했다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'국방부 보도자료',date:'2026.06.01',url:'https://www.mnd.go.kr',title:'방산 공급망 규제 강화: 국방부, 핵심 희귀 금속 국산화 추진',summary:'국방부가 희귀 금속 국내 조달 비율을 2030년까지 60%로 높이는 로드맵을 발표했다.'},
+    {cat:'원자재·공급망',tab:3,shared:true,src:'산업통상자원부',date:'2026.06.01',url:'https://www.motie.go.kr',title:'산업부, 자동차·방산 부품사 핵심 소재 3개월치 재고 확보 권고',summary:'산업통상자원부가 핵심 소재 3개월치 재고 확보를 공식 권고했다.'},
+  ],
+};
+
+/* ════════════════════════════════════════════════════════════
+   카테고리 맵
+   ════════════════════════════════════════════════════════════ */
+const CMAP = {
+  '전동 컴프레서'    :{cls:'t-comp', icon:'⚙', bg:'#0e1e14',accent:'#1d8a50',biz:'comp'},
+  '기계식 컴프레서'  :{cls:'t-comp', icon:'🔩',bg:'#0a1a0a',accent:'#256020',biz:'comp'},
+  '버스 에어컨 시스템':{cls:'t-bus', icon:'🚌',bg:'#0e1d2e',accent:'#1d6eaa',biz:'bus'},
+  '버스 수출·신시장' :{cls:'t-bus', icon:'🌏',bg:'#0a1828',accent:'#155488',biz:'bus'},
+  '유도무기 체계'    :{cls:'t-guide',icon:'🎯',bg:'#1e0e1a',accent:'#9a3a7a',biz:'def'},
+  '장갑·기동 장비'  :{cls:'t-armor',icon:'🛡',bg:'#1a1700',accent:'#8a7020',biz:'def'},
+  '원자재·공급망'   :{cls:'t-sup', icon:'📦',bg:'#141e24',accent:'#507080',biz:'supply'},
+  '전기차 시장'     :{cls:'t-ev',  icon:'🚗',bg:'#0a1e2a',accent:'#38bdf8',biz:'ev'},
+};
+
+/* ════════════════════════════════════════════════════════════
+   렌더링
+   ════════════════════════════════════════════════════════════ */
+function _thumbHtml(cat,big=false){const c=CMAP[cat]??{icon:'📄',bg:'#181c24',accent:'#6070a0'};return `<div style="width:100%;height:100%;background:${c.bg};display:flex;align-items:center;justify-content:center;position:relative"><span style="font-size:${big?44:26}px">${c.icon}</span><div class="thumb-stripe" style="background:${c.accent}"></div></div>`;}
+
+function _makeCard(article,delay=0){
+  const c=CMAP[article.cat]??{cls:'t-sup'};
+  const isSup=article.cat==='원자재·공급망', isLive=!!article.live;
+  const el=document.createElement('div');
+  el.className='card'+(isLive?' live-card':'')+(isSup?' sup-card':'');
+  el.style.animationDelay=delay+'ms';
+  el.innerHTML=`<div class="thumb">${_thumbHtml(article.cat)}</div>
+    <div class="cbody">
+      <div class="tag-row">
+        <span class="ctag ${c.cls}">${article.cat}</span>
+        <div style="display:flex;gap:4px;align-items:center">
+          ${isLive?'<span class="live-tag">LIVE</span>':''}
+          ${isSup&&!isLive?'<span class="sup-tag">🔗 공통</span>':''}
+        </div>
+      </div>
+      <div class="ctitle">${article.title}</div>
+      <div class="csum">${article.summary}</div>
+    </div>
+    <div class="cfoot"><span class="csrc">🗞 ${article.src}</span><span class="cdate">${article.date}</span></div>`;
+  el.onclick=()=>openModal(article);
+  return el;
+}
+
+function _skeletons(n=6){return Array(n).fill(0).map(()=>`<div class="skel-card"><div class="skel-box" style="height:76px"></div><div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px"><div class="skel-box" style="height:12px;width:55%;border-radius:4px"></div><div class="skel-box" style="height:11px;border-radius:4px"></div><div class="skel-box" style="height:11px;width:80%;border-radius:4px"></div></div></div>`).join('');}
+
+function _errorHtml(keyword='') {
+  return `<div class="empty-state">
+    <span style="font-size:36px">📡</span>
+    <div style="font-size:14px;font-weight:600;color:#c8cad4">뉴스를 불러오지 못했습니다</div>
+    <div style="font-size:12px;color:#6870a0;text-align:center;line-height:1.7">
+      구글 뉴스 RSS 서버에 연결할 수 없습니다.<br>
+      잠시 후 버튼을 다시 클릭하거나<br>
+      아래 링크에서 직접 확인해 보세요.
+    </div>
+    ${keyword ? `<a href="https://news.google.com/search?q=${encodeURIComponent(keyword)}&hl=ko&gl=KR"
+        target="_blank" rel="noopener"
+        style="margin-top:4px;display:inline-flex;align-items:center;gap:6px;
+               font-size:12px;color:#60a5d4;padding:8px 16px;
+               border:0.5px solid #2d4a6a;border-radius:8px;text-decoration:none">
+        ↗ 구글 뉴스에서 직접 검색하기
+      </a>` : ''}
+  </div>`;
+}
+
+function renderAll(cards, keyword=''){
+  const supplyCards = SAMPLE_DB.supply_chain;
+  [[0,null],[1,1],[2,2],[3,3],[4,4]].forEach(([ti,ft])=>{
+    const list = (ti===3) ? supplyCards : (ft ? cards.filter(c=>c.tab===ft) : cards);
+    const g = document.getElementById('grid'+ti);
+    g.innerHTML = '';
+    if(!list.length && ti!==3){
+      g.innerHTML = _errorHtml(keyword);
+    } else {
+      list.forEach((c,i)=>g.appendChild(_makeCard(c,i*35)));
+    }
+    if(ti!==3) document.getElementById('secCnt'+ti).textContent = list.length ? list.length+'건' : '';
+    else document.getElementById('secCnt3').textContent = list.length+'건';
+  });
+  document.getElementById('cntAll').textContent =
+    cards.filter(c=>c.cat!=='원자재·공급망').length + supplyCards.length;
+  document.getElementById('cnt-comp').textContent = cards.filter(c=>CMAP[c.cat]?.biz==='comp').length;
+  document.getElementById('cnt-bus').textContent  = cards.filter(c=>CMAP[c.cat]?.biz==='bus').length;
+  document.getElementById('cnt-def').textContent  = cards.filter(c=>CMAP[c.cat]?.biz==='def').length;
+}
+
+
+/* ════════════════════════════════════════════════════════════
+   필터 / 탭
+   ════════════════════════════════════════════════════════════ */
+function filterAll(){
+  _activeQuick=-1;_clearQuickActive();_clearSidebarActive();
+  document.getElementById('ciAll').classList.add('on');
+  _hideBanner();
+  document.getElementById('aiPanel').classList.remove('show');
+  document.getElementById('secTitle0').textContent='전체 트렌드';
+  document.getElementById('searchInput').value='';
+  // 초기 로딩 재실행
+  _loadInitial();
+  switchTab(0);
+}
+
+async function filterCat(el){
+  const cat=el.dataset.cat, rss=el.dataset.rss;
+  _activeQuick=-1;_clearQuickActive();_clearSidebarActive();el.classList.add('on');_hideBanner();
+  document.getElementById('secTitle0').textContent=cat+' 트렌드';
+  document.getElementById('grid0').innerHTML=_skeletons(5);
+  const tab=CMAP[cat]?.biz==='def'?2:1;
+  const articles=await fetchNews(rss,{cat,tab});
+  renderAll(articles, rss); switchTab(0);
+}
+
+function filterSupply(){
+  _activeQuick=-1;_clearQuickActive();_clearSidebarActive();
+  document.getElementById('ciSupply').classList.add('on');_hideBanner();
+  renderAll([], ''); switchTab(3);
+}
+function switchTab(i){document.querySelectorAll('.tab').forEach((t,idx)=>t.classList.toggle('on',idx===i));for(let k=0;k<5;k++)document.getElementById('v'+k).classList.toggle('show',k===i);}
+function toggleSec(biz){document.getElementById('sec-'+biz).classList.toggle('collapsed');document.getElementById('tog-'+biz).classList.toggle('open');}
+
+/* ════════════════════════════════════════════════════════════
+   빠른 검색
+   ════════════════════════════════════════════════════════════ */
+let _activeQuick=-1,_searchHist=[];
+
+async function runQuick(idx){
+  if(_activeQuick===idx){filterAll();return;}
+  const def=QUICK_DEFS[idx],btn=document.getElementById('qb'+idx);
+  _clearQuickActive();btn.classList.add('loading');_clearSidebarActive();_hideBanner();
+  ['grid0','grid1','grid2'].forEach(id=>document.getElementById(id).innerHTML=_skeletons(5));
+
+  if(idx===5){
+    btn.classList.remove('loading');btn.classList.add('active');_activeQuick=idx;
+    document.getElementById('searchInput').value=def.label;
+    switchTab(3);
+    renderAll([], '');
+    _showBanner(def.color,`<strong>${def.label}</strong> &nbsp;—&nbsp; ${def.logic}`);
+    return;
+  }
+  if(idx===6){
+    btn.classList.remove('loading');btn.classList.add('active');_activeQuick=idx;
+    document.getElementById('searchInput').value=def.label;
+    document.getElementById('secTitle0').textContent=def.label+' 검색 결과';
+    switchTab(4);
+    _showBanner(def.color,`<strong>${def.label}</strong> &nbsp;—&nbsp; ${def.logic}`);
+    const g=document.getElementById('grid4');
+    g.innerHTML=_skeletons(5);
+    fetchNews(def.rss,{cat:def.cat,tab:def.tabAfter}).then(articles=>{
+      g.innerHTML = articles.length ? '' : _errorHtml(def.rss);
+      articles.forEach((c,i)=>g.appendChild(_makeCard(c,i*35)));
+      document.getElementById('secCnt4').textContent=articles.length?articles.length+'건':'';
+    });
+    return;
+  }
+
+  const articles=await fetchNews(def.rss,{cat:def.cat,tab:def.tabAfter});
+  btn.classList.remove('loading');btn.classList.add('active');_activeQuick=idx;
+  document.getElementById('secTitle0').textContent=def.label+' 검색 결과';
+  document.getElementById('searchInput').value=def.label;
+  renderAll(articles, def.rss);
+  switchTab(def.tabAfter);
+  _showBanner(def.color,`<strong>${def.label}</strong> &nbsp;—&nbsp; ${def.logic}`);
+}
+
+/* ════════════════════════════════════════════════════════════
+   AI 검색
+   ════════════════════════════════════════════════════════════ */
+async function handleAISearch(){
+  const q=document.getElementById('searchInput').value.trim();if(!q)return;
+  _activeQuick=-1;_clearQuickActive();_hideBanner();
+  const btn=document.getElementById('searchBtn');btn.disabled=true;btn.textContent='...';
+  document.getElementById('grid0').innerHTML=_skeletons(6);switchTab(0);
+  if(CONFIG.USE_AI_PANEL??true) await _runAIAnalysis(q);
+  const articles=await fetchNews(q,{tab:1});
+  document.getElementById('secTitle0').textContent=`"${q}" 검색 결과`;
+  renderAll(articles);_addHistory(q);
+  btn.disabled=false;btn.textContent='✦ AI 검색';
+}
+
+async function _runAIAnalysis(q){
+  const panel=document.getElementById('aiPanel'),spinner=document.getElementById('aiSpinner'),body=document.getElementById('aiBody');
+  document.getElementById('aiPanelTitle').textContent=`"${q}" AI 분석`;
+  panel.classList.add('show');spinner.style.display='flex';body.style.display='none';body.innerHTML='';
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:700,messages:[{role:'user',content:`[차량용·버스에어컨 컴프레서 제조] 및 [방위산업] 기업 기획팀 AI.\n키워드:"${q}"\nJSON만 출력:\n{"summary":"3~4문장","keywords":["k1","k2","k3","k4","k5"],"signals":[{"text":"기회","color":"#1D9E75"},{"text":"리스크","color":"#D85A30"},{"text":"변화","color":"#378ADD"}]}`}]})});
+    const data=await res.json();
+    const p=JSON.parse(data.content.map(i=>i.text??'').join('').replace(/```json|```/g,'').trim());
+    spinner.style.display='none';body.style.display='flex';
+    body.innerHTML=`<div><div class="ai-lbl">트렌드 요약</div><div class="ai-txt">${p.summary}</div></div><div><div class="ai-lbl">연관 키워드</div><div class="kw-row">${p.keywords.map(k=>`<span class="kw">${k}</span>`).join('')}</div></div><div><div class="ai-lbl">주요 시그널</div><div class="sig-list">${p.signals.map(s=>`<div class="sig-item"><span class="sig-dot" style="background:${s.color}"></span>${s.text}</div>`).join('')}</div></div>`;
+  }catch(e){spinner.style.display='none';body.style.display='flex';body.innerHTML='<div class="ai-txt" style="color:#e05050">AI 분석 중 오류가 발생했습니다.</div>';}
+}
+
+document.getElementById('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')handleAISearch();});
+
+/* ════════════════════════════════════════════════════════════
+   UI 헬퍼
+   ════════════════════════════════════════════════════════════ */
+function _clearQuickActive(){QUICK_DEFS.forEach((_,i)=>{const b=document.getElementById('qb'+i);if(b)b.classList.remove('active','loading');});}
+function _clearSidebarActive(){document.querySelectorAll('.ci,.ci-all,.ci-shared').forEach(x=>x.classList.remove('on'));}
+function _showBanner(color,html){const b=document.getElementById('searchBanner');b.classList.add('show');b.style.setProperty('--bc',color);document.getElementById('bannerDot').style.background=color;document.getElementById('bannerLogic').innerHTML=html;}
+function _hideBanner(){document.getElementById('searchBanner').classList.remove('show');}
+function setBanner(type,msg){const b=document.getElementById('apiBanner');b.className='api-banner '+type;document.getElementById('apiBannerText').textContent=msg;}
+function _addHistory(q){_searchHist=[q,..._searchHist.filter(h=>h!==q)].slice(0,5);document.getElementById('historyList').innerHTML=_searchHist.map(h=>`<div class="ci" onclick="document.getElementById('searchInput').value='${h.replace(/'/g,"\\'")}';handleAISearch()" style="font-size:10px;padding-left:14px">🕐 ${h}</div>`).join('');}
+
+/* ════════════════════════════════════════════════════════════
+   모달 — AI 핵심 요약
+   ════════════════════════════════════════════════════════════ */
+let _modalUrl='#';
+const BADGE_CLS={'전동 컴프레서':'badge-comp','기계식 컴프레서':'badge-comp','버스 에어컨 시스템':'badge-bus','버스 수출·신시장':'badge-bus','유도무기 체계':'badge-guide','장갑·기동 장비':'badge-armor','원자재·공급망':'badge-sup','전기차 시장':'badge-ev'};
+
+function openModal(article){
+  const c=CMAP[article.cat]??{cls:'t-sup',icon:'📄',bg:'#181c24',accent:'#507080'};
+  const banner=document.getElementById('modalBanner');
+  banner.style.background=c.bg;
+  banner.querySelector('.modal-banner-stripe').style.background=c.accent;
+  const old=banner.querySelector('.modal-banner-icon');if(old)old.remove();
+  const ico=document.createElement('span');ico.className='modal-banner-icon';ico.style.cssText='font-size:36px;pointer-events:none';ico.textContent=c.icon;banner.insertBefore(ico,banner.querySelector('.modal-x'));
+  const catEl=document.getElementById('modalCat');catEl.className='modal-cat '+(c.cls??'t-sup');catEl.textContent=article.cat;
+  document.getElementById('modalTitle').textContent=article.title;
+  document.getElementById('modalSrc').textContent=article.src;
+  document.getElementById('modalDate').textContent=article.date;
+  _modalUrl=article.link??article.url??'#';
+  const srcDom=document.getElementById('modalSrcDomain');
+  try{srcDom.textContent=new URL(_modalUrl).hostname.replace('www.','');}catch{srcDom.textContent=article.src??'출처';}
+  const srcLink=document.getElementById('modalSourceLink');
+  srcLink.style.opacity=(!_modalUrl||_modalUrl==='#')?'0.4':'1';
+  srcLink.style.pointerEvents=(!_modalUrl||_modalUrl==='#')?'none':'auto';
+  document.getElementById('aiSumSpinner').classList.add('on');
+  document.getElementById('aiSumSkeleton').style.display='flex';
+  document.getElementById('aiSumBullets').style.display='none';
+  document.getElementById('aiSumBullets').innerHTML='';
+  document.getElementById('modalKwBadges').innerHTML='';
+  document.getElementById('overlay').classList.add('show');
+  _runModalAI(article);
+}
+
+async function _runModalAI(article){
+  const spinner=document.getElementById('aiSumSpinner'),skeleton=document.getElementById('aiSumSkeleton');
+  const bulletsEl=document.getElementById('aiSumBullets'),badgesEl=document.getElementById('modalKwBadges');
+
+  // 제목+요약을 합쳐서 Claude에게 전달 — 요약이 짧아도 제목으로 충분히 분석 가능
+  const context = [
+    article.title,
+    article.summary && article.summary !== article.title ? article.summary : ''
+  ].filter(Boolean).join(' / ');
+
+  const prompt = `당신은 [차량용 컴프레서 제조] 및 [방위산업] 기업 기획팀 AI입니다.
+아래 뉴스 기사를 분석해 JSON만 출력하세요 (마크다운 없이):
+카테고리: ${article.cat}
+기사 내용: ${context}
+
+규칙:
+- bullets 는 반드시 정확히 3개. 각 항목은 완전한 문장(15자 이상)으로 작성.
+- 기사 내용이 짧으면 제목에서 추론해서라도 3개를 채울 것.
+- keywords 는 # 포함 4~6개.
+
+{"bullets":["포인트1 — 구체적 내용","포인트2 — 구체적 내용","포인트3 — 구체적 내용"],"keywords":["#키워드1","#키워드2","#키워드3","#키워드4","#키워드5"]}`;
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:500,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    const json=JSON.parse(data.content.map(i=>i.text??'').join('').replace(/```json|```/g,'').trim());
+
+    // bullets 검증: 비어있거나 3개 미만이면 폴백으로 채움
+    const rawBullets = Array.isArray(json.bullets) ? json.bullets : [];
+    const validBullets = rawBullets.filter(b => typeof b === 'string' && b.trim().length > 5);
+    while (validBullets.length < 3) {
+      const fallbackTexts = [
+        `${article.cat} 관련 최신 동향입니다.`,
+        `${article.title.slice(0, 40)} — 상세 내용은 원문을 확인하세요.`,
+        `${article.src} 보도 기사입니다.`,
+      ];
+      validBullets.push(fallbackTexts[validBullets.length] ?? '관련 내용을 원문에서 확인하세요.');
+    }
+
+    spinner.classList.remove('on');skeleton.style.display='none';bulletsEl.style.display='flex';
+    bulletsEl.innerHTML=validBullets.slice(0,3).map((b,i)=>`<div class="ai-bullet"><div class="bullet-dot">${i+1}</div><div class="ai-bullet-text">${b}</div></div>`).join('');
+    const bcls=BADGE_CLS[article.cat]??'badge-gen';
+    const rawKw = Array.isArray(json.keywords) ? json.keywords.filter(k=>k&&k.trim()) : [];
+    const keywords = rawKw.length >= 2 ? rawKw : [`#${article.cat}`, ...article.title.split(/[\s,·]+/).filter(w=>w.length>=2).slice(0,4).map(w=>'#'+w)];
+    badgesEl.innerHTML=keywords.slice(0,6).map(kw=>`<span class="kw-badge ${bcls}">${kw}</span>`).join('');
+  }catch(err){
+    // Claude API 실패 → 제목을 구절 단위로 나눠 3개 불릿 생성
+    spinner.classList.remove('on');skeleton.style.display='none';bulletsEl.style.display='flex';
+
+    // 제목 + 요약을 합쳐 최대한 의미있는 3문장 추출
+    const combined = context;
+    const sentences = combined.split(/(?<=[.!?。])\s+|[,，]\s+/).map(s=>s.trim()).filter(s=>s.length>8);
+    const fb = [
+      sentences[0] ?? article.title,
+      sentences[1] ?? `${article.cat} 분야의 주요 동향으로 분류됩니다.`,
+      sentences[2] ?? `${article.src}에서 ${article.date} 보도됐습니다. 원문에서 전체 내용을 확인하세요.`,
+    ];
+
+    bulletsEl.innerHTML=fb.map((b,i)=>`<div class="ai-bullet"><div class="bullet-dot">${i+1}</div><div class="ai-bullet-text">${b}</div></div>`).join('');
+    const w=article.title.split(/[\s,··]+/).filter(w=>w.length>=2).slice(0,4);
+    const bcls=BADGE_CLS[article.cat]??'badge-gen';
+    badgesEl.innerHTML=[`#${article.cat}`,...w.map(w=>'#'+w)].slice(0,5).map(kw=>`<span class="kw-badge ${bcls}">${kw}</span>`).join('');
+  }
+}
+
+function openArticleUrl(){if(!_modalUrl||_modalUrl==='#')return;window.open(_modalUrl,'_blank','noopener,noreferrer');}
+function closeModal(){document.getElementById('overlay').classList.remove('show');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+/* ════════════════════════════════════════════════════════════
+   초기 로딩
+   ════════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════
+   초기 로딩
+   ════════════════════════════════════════════════════════════ */
+async function _loadInitial() {
+  // 스켈레톤 표시
+  ['grid0','grid1','grid2'].forEach(id=>document.getElementById(id).innerHTML=_skeletons(6));
+  setBanner('loading','⟳ 뉴스 로딩 중…');
+
+  // 원자재 시세 (탭3) — 별도 API, 실패 시 연결 실패 안내
+  fetchPrices()
+    .then(p => {
+      renderPriceCards(p);
+      setBanner('live', `● 원자재 시세 업데이트 완료 · ${p.updatedAt}`);
+    })
+    .catch(() => {
+      document.getElementById('priceGrid').innerHTML = _errorHtml('원자재 시세');
+      setBanner('error', '⚠ 원자재 시세 API 연결 실패 — 잠시 후 다시 시도해 주세요');
+    });
+
+  // 뉴스 RSS (탭0/1/2) 병렬 로드
+  const [compResult, defResult] = await Promise.allSettled([
+    fetchNews('전동 컴프레서 히트펌프 전기버스', {cat:'전동 컴프레서', tab:1}),
+    fetchNews('K방산 수출 유도무기 장갑차',       {cat:'유도무기 체계', tab:2}),
+  ]);
+
+  const comp    = compResult.status==='fulfilled' ? compResult.value : [];
+  const def     = defResult.status==='fulfilled'  ? defResult.value  : [];
+  const merged  = [...comp, ...def];
+  const liveCount = merged.filter(a=>a.live).length;
+
+  renderAll(merged, '전동 컴프레서 K방산');
+  document.getElementById('secTitle0').textContent = '전체 트렌드';
+
+  if(liveCount > 0) {
+    setBanner('live', `● 구글 뉴스 RSS 실시간 — ${liveCount}건 · ${new Date().toLocaleTimeString('ko-KR')}`);
+  } else {
+    setBanner('error', '⚠ 뉴스 RSS 연결 실패 — 빠른 검색 버튼을 클릭하거나 잠시 후 다시 시도해 주세요');
+  }
+}
+
+function filterEV(){
+  _activeQuick=-1;_clearQuickActive();_clearSidebarActive();
+  document.getElementById('ciEV').classList.add('on');
+  _hideBanner();
+  document.getElementById('secTitle0').textContent='전기차 시장 동향';
+  switchTab(4);
+  const g=document.getElementById('grid4');
+  g.innerHTML=_skeletons(5);
+  fetchNews('전기차 EV 시장 판매 정책',{cat:'전기차 시장',tab:4})
+    .then(articles=>{
+      g.innerHTML = articles.length ? '' : _errorHtml('전기차 EV 시장');
+      articles.forEach((c,i)=>g.appendChild(_makeCard(c,i*35)));
+      document.getElementById('secCnt4').textContent=articles.length?articles.length+'건':'';
+    });
+}
+
+(function init(){ _loadInitial(); })();
+</script>
+</body>
+</html>
